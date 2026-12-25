@@ -132,6 +132,12 @@
       border-top:1px solid #202c27!important;
     }
 
+    /* Match the composer’s left edge to the bottom navigation inset. */
+    #chatHost .chat-footer > .chat-input > .chat-inputs{
+      padding-left:8px!important;
+      box-sizing:border-box!important;
+    }
+
     #chatHost textarea{
       min-height:46px!important;
       font-size:.95rem!important;
