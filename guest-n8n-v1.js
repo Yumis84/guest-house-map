@@ -55,6 +55,7 @@
         --chat--message--user--color:#271908;
       }
       #chatHost .chat-layout,#chatHost .chat-window-wrapper{height:100%!important;min-height:0!important}
+      #chatHost .chat-powered-by{display:none!important}
       @media(max-width:520px){#chatHost{height:calc(100dvh - 250px);min-height:390px}}
     `;
     document.head.appendChild(style);
