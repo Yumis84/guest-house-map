@@ -24,7 +24,7 @@
   applyCoords();
 
   function mapReady(){
-    try{return !!(window.L&&typeof map!=='undefined'&&map&&typeof map.fitBounds==='function')}
+    try{return !!(window.HostframeMap&&typeof map!=='undefined'&&map&&typeof map.fitBounds==='function')}
     catch(_){return false}
   }
 
@@ -51,7 +51,7 @@
           seen.add(key);unique.push([h.lat,h.lng]);
         }
         if(unique.length){
-          const bounds=L.latLngBounds(unique);
+          const bounds=HostframeMap.bounds(unique);
           map.fitBounds(bounds,{paddingTopLeft:[42,100],paddingBottomRight:[42,190],maxZoom:13,animate:false});
         }
       }catch(err){

@@ -121,7 +121,7 @@
 
   function activeMarkerIcon(id){
     const active=String(id)===String(selectedId);
-    return L.divIcon({
+    return HostframeMap.icon({
       className:'',
       html:`<div style="width:40px;height:40px;border-radius:14px;background:${active?'#f2a93b':'#111815'};border:2px solid #f2a93b;display:grid;place-items:center;color:${active?'#241707':'#f2a93b'};font-size:21px;box-shadow:${active?'0 7px 22px #0008,0 0 0 3px #f2a93b33':'0 5px 16px #0006'};transition:background .16s ease,color .16s ease,transform .16s ease">⌂</div>`,
       iconSize:[40,40],iconAnchor:[20,20]
@@ -129,7 +129,7 @@
   }
 
   function refreshMarkerIcons(){
-    if(!window.L)return;
+    if(!window.HostframeMap)return;
     try{
       for(const [id,m] of Object.entries(markers||{})){
         if(m&&typeof m.setIcon==='function')m.setIcon(activeMarkerIcon(id));

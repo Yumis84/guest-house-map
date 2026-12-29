@@ -117,9 +117,9 @@
   /* Geolocation. */
   let userMarker=null,accuracyCircle=null,lastCoords=null,watchId=null,firstFix=true;
   const REGION_CENTER={lat:54.96,lng:22.42};
-  function mapReady(){try{return !!(window.L&&typeof map!=='undefined'&&map&&typeof map.setView==='function')}catch(_){return false}}
+  function mapReady(){try{return !!(window.HostframeMap&&typeof map!=='undefined'&&map&&typeof map.setView==='function')}catch(_){return false}}
   function distanceKm(a,b){const R=6371,r=x=>x*Math.PI/180,dLat=r(b.lat-a.lat),dLng=r(b.lng-a.lng);const s=Math.sin(dLat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
-  function locationIcon(){return L.divIcon({className:'guest-user-marker',html:'<div class="guest-user-dot"></div>',iconSize:[22,22],iconAnchor:[11,11]})}
+  function locationIcon(){return HostframeMap.icon({className:'guest-user-marker',html:'<div class="guest-user-dot"></div>',iconSize:[22,22],iconAnchor:[11,11]})}
   function syncLocateVisibility(){const btn=document.querySelector('.guest-locate-btn'),mapTab=document.querySelector('.nav [data-s="map"]');if(btn)btn.hidden=!!mapTab&&!mapTab.classList.contains('on')}
   function locateButton(){
     let btn=document.querySelector('.guest-locate-btn');if(btn)return btn;
@@ -130,8 +130,8 @@
   }
   function updatePosition(pos){
     if(!mapReady())return;const c=pos.coords;lastCoords=c;const ll=[c.latitude,c.longitude];locateButton()?.classList.add('located');
-    if(!userMarker){userMarker=L.marker(ll,{icon:locationIcon(),zIndexOffset:10000,keyboard:false}).addTo(map);userMarker.bindPopup('<b>Вы здесь</b>')}else userMarker.setLatLng(ll);
-    if(Number.isFinite(c.accuracy)&&c.accuracy>0&&c.accuracy<=2000){if(!accuracyCircle)accuracyCircle=L.circle(ll,{radius:c.accuracy,interactive:false,weight:1,opacity:.45,fillOpacity:.08,color:'#2f8cff',fillColor:'#2f8cff'}).addTo(map);else accuracyCircle.setLatLng(ll).setRadius(c.accuracy)}
+    if(!userMarker){userMarker=map.marker(ll,{icon:locationIcon(),zIndexOffset:10000,keyboard:false}).addTo(map);userMarker.bindPopup('<b>Вы здесь</b>')}else userMarker.setLatLng(ll);
+    if(Number.isFinite(c.accuracy)&&c.accuracy>0&&c.accuracy<=2000){if(!accuracyCircle)accuracyCircle=map.circle(ll,{radius:c.accuracy,interactive:false,weight:1,opacity:.45,fillOpacity:.08,color:'#2f8cff',fillColor:'#2f8cff'}).addTo(map);else accuracyCircle.setLatLng(ll).setRadius(c.accuracy)}
     if(firstFix){firstFix=false;const here={lat:c.latitude,lng:c.longitude};if(distanceKm(here,REGION_CENTER)<=180)map.setView(ll,Math.max(14,map.getZoom?.()||14),{animate:true})}
   }
   function locationError(err,manual){locateButton()?.classList.remove('located');if(!manual)return;let msg='Не удалось определить местоположение';if(err?.code===1)msg='Разрешите доступ к геопозиции в браузере';try{if(typeof toast==='function')toast(msg)}catch(_){}}

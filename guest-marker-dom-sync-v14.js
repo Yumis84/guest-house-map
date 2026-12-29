@@ -99,7 +99,7 @@
   }
 
   function observeLeafletPane(){
-    const pane=document.querySelector('.leaflet-marker-pane');
+    const pane=document.querySelector('#map[data-map-provider="yandex"] #guest-yandex-map')||document.querySelector('.leaflet-marker-pane');
     if(!pane||pane.dataset.guestMarkerDomObserver)return false;
     pane.dataset.guestMarkerDomObserver='1';
     new MutationObserver(()=>{
