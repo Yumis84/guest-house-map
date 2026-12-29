@@ -35,6 +35,13 @@ function create(root,config={}){
  function setView(ll,z,opts={}){if(!point(ll))return api;pendingFit=null;center=copy(ll);if(Number.isFinite(z))zoom=z;if(provider==='yandex')safePromise(ymap.setCenter(center,zoom,{duration:opts.animate===false?0:280,useMapMargin:true}));else if(osm)osm.setView(center,zoom,opts);return api;}
  function nativeFit(b,opts={}){if(!ymap||!b)return;const p=ymap.setBounds(b,{zoomMargin:[100,42,12,42],checkZoomRange:false,duration:opts.animate===false?0:250});if(p?.then)p.then(()=>{if(ymap&&Number.isFinite(opts.maxZoom)&&ymap.getZoom()>opts.maxZoom)safePromise(ymap.setZoom(opts.maxZoom));},noteFailure)}
  function getBounds(b){if(Array.isArray(b)&&b.length===2&&point(b[0])&&point(b[1]))return b;return null;}
+ // Match desktop click-to-zoom without stealing wheel input over the surrounding UI.
+ function wheel(active){if(ymap)ymap.behaviors[active?'enable':'disable']('scrollZoom');}
+ yHost.tabIndex=0;yHost.setAttribute('aria-label','Карта гостевых домов');
+ yHost.addEventListener('pointerdown',e=>{manualCamera=true;pendingFit=null;if(e.pointerType==='mouse')wheel(true)},{passive:true,capture:true});
+ yHost.addEventListener('focusin',()=>wheel(true));
+ yHost.addEventListener('mouseleave',()=>wheel(false));
+ yHost.addEventListener('focusout',e=>{if(!e.relatedTarget||!yHost.contains(e.relatedTarget))wheel(false)});
  function openNative(y,token){
    if(token!==generation||!y)return;
    try{syncCamera();yApi=y;resize();ymap=new y.Map(yHost,{center,zoom,controls:[]},{suppressMapOpenBlock:false,autoFitToViewport:'always'});ymap.behaviors.disable('scrollZoom');all.forEach(nativeLayer);if(pendingFit&&!manualCamera)nativeFit(pendingFit.bounds,pendingFit.options);

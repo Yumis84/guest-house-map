@@ -11,3 +11,5 @@ Base HEAD: 37a433a26592aac28f16d90a2edcc5b1a6c08a66. Feature branch only. Do not
 ## Tests
 `node tests/hostframe-map-provider.test.cjs` — deterministic provider mock and fallback tests.
 On isolated Chromium with Puppeteer installed: `node tests/hostframe-map-browser-pilot.cjs`. Intercepts only the candidate static files under their actual project origin; no production write, POST or new geocoding. Checks native tiles, pins, attribution, card click, search and filter marker counts, tab switch and blocked API fallback. Browser key restrictions must have propagated before this test.
+
+- Desktop Yandex map: wheel zoom is armed by a mouse click or keyboard focus inside the map; leaving or blurring the map disarms it. Touch pan and pinch remain native. Existing OSM full-screen wheel interaction is preserved.
