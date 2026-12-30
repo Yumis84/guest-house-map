@@ -20,8 +20,8 @@
       padding:0!important;
     }
     body.hf-chat-keyboard .nav{display:none!important;}
-    /* Opt-in standard layout-resizing test: no keyboard inset or measured height. */
-    body.hf-chat-content-test.hf-chat-keyboard #assistant.on{
+    /* Standard resizes-content: the browser lays out the bottom exactly above the keyboard. */
+    body.hf-chat-layout-resized.hf-chat-keyboard #assistant.on{
       top:0!important;bottom:0!important;height:auto!important;padding:0!important;
     }
     #assistant > .head,
@@ -165,25 +165,22 @@
     }
   `;
   document.head.appendChild(style);
-  // Keep the fullscreen composer against the visual viewport, not under the
-  // navigation reserve, while the touch keyboard actually reduces that viewport.
+  // Prefer browser-managed layout resizing. The static viewport meta asks
+  // supporting browsers to resize the layout viewport for a virtual keyboard.
+  // Non-supporting browsers (e.g. visual-only resizing) use the measured visual
+  // viewport as a fallback; no browser-specific toolbar offsets are estimated.
   const vv=window.visualViewport;
   const vk=window.navigator?.virtualKeyboard;
-  const keyboardTestParams=new URLSearchParams(location.search);
-  const contentResizeTestEnabled=keyboardTestParams.get('hfKeyboardContent')==='1';
-  const resizeTestEnabled=contentResizeTestEnabled||keyboardTestParams.get('hfKeyboardResize')==='1';
-  if(contentResizeTestEnabled)document.body.classList.add('hf-chat-content-test');
   let ownsKeyboardOverlay=false, previousKeyboardOverlay=false;
   function setKeyboardOverlay(enabled){
     if(!vk)return;
     try{
       if(enabled&&!ownsKeyboardOverlay){
         previousKeyboardOverlay=vk.overlaysContent;
-        vk.overlaysContent=!resizeTestEnabled;
+        vk.overlaysContent=false;
         ownsKeyboardOverlay=true;
-      }else if(enabled&&ownsKeyboardOverlay&&vk.overlaysContent===resizeTestEnabled){
-        // A restored tab can lose browser overlay state without rerunning this script.
-        vk.overlaysContent=!resizeTestEnabled;
+      }else if(enabled&&ownsKeyboardOverlay&&vk.overlaysContent){
+        vk.overlaysContent=false;
       }else if(!enabled&&ownsKeyboardOverlay){
         vk.overlaysContent=previousKeyboardOverlay;
         ownsKeyboardOverlay=false;
@@ -193,33 +190,6 @@
   let restingHeight=vv?.height||window.innerHeight;
   let restingWidth=vv?.width||window.innerWidth;
   let keyboardOpen=false;
-  let toolbarCorrection=0, viewportUnitsProbe=null;
-  function readViewportUnits(){
-    if(!viewportUnitsProbe){
-      viewportUnitsProbe=document.createElement('div');
-      viewportUnitsProbe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;overflow:hidden';
-      for(const unit of ['lvh','svh','dvh']){const el=document.createElement('div');el.style.cssText='position:absolute;width:0;height:100'+unit;viewportUnitsProbe.appendChild(el)}
-      document.body.appendChild(viewportUnitsProbe);
-    }
-    return Array.from(viewportUnitsProbe.children,el=>Math.round(el.getBoundingClientRect().height));
-  }
-  // Android Chrome with both top and bottom browser controls may report the
-  // native keyboard's top in the small viewport even after hiding its bottom
-  // toolbar. Only correct the verified dual-toolbar signature; use the actual
-  // measured browser-control delta, not a fixed inset, and keep native/fallback
-  // geometry unchanged in one-toolbar or standalone/browser-WebView contexts.
-  function getToolbarCorrection(nativeRect,layoutHeight,height,width,viewportTop){
-    if(!ownsKeyboardOverlay||!vk?.overlaysContent||!nativeRect?.height||Math.abs(viewportTop)>2)return 0;
-    const ua=window.navigator?.userAgent||'';
-    if(!/Android/i.test(ua)||!/Chrome\//i.test(ua)||/(?:; wv\)|Version\/4\.0|EdgA|OPR\/|SamsungBrowser|Firefox|YaBrowser|DuckDuckGo)/i.test(ua)||!window.matchMedia('(display-mode: browser)').matches)return 0;
-    if(!window.CSS?.supports('height','100lvh')||!window.CSS?.supports('height','100svh')||!window.CSS?.supports('height','100dvh'))return 0;
-    if(Math.abs(nativeRect.y+nativeRect.height-layoutHeight)>3||nativeRect.width<width*.9||Math.abs(height-layoutHeight)>3)return 0;
-    const [large,small,dynamic]=readViewportUnits();
-    const delta=large-small;
-    if(delta<90||delta>140||Math.abs(dynamic-small)>3||Math.abs(height-small)>3||Math.abs(layoutHeight-small)>3)return 0;
-    const correctedTop=nativeRect.y+delta/2;
-    return correctedTop<=height&&delta/2<nativeRect.height?delta/2:0;
-  }
   function fitKeyboard(){
     const mobile=window.matchMedia('(pointer:coarse)').matches;
     const assistant=document.getElementById('assistant');
@@ -233,59 +203,24 @@
     if(Math.abs(width-restingWidth)>80){restingWidth=width;restingHeight=height;keyboardOpen=false;}
     if(!focused&&!keyboardOpen&&Math.abs(width-restingWidth)<=80)restingHeight=Math.max(restingHeight,height);
     const shrink=Math.max(layoutHeight-height,restingHeight-height);
-    const nativeRect=ownsKeyboardOverlay&&!resizeTestEnabled?vk?.boundingRect:null;
-    const nativeTop=nativeRect?.height>0&&Number.isFinite(nativeRect.y)&&nativeRect.y>0?nativeRect.y:null;
     const viewportTop=vv?.offsetTop||0;
-    keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&(nativeTop!==null||shrink>100)&&(!vv||Math.abs(vv.scale-1)<.05);
+    keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&shrink>100&&(!vv||Math.abs(vv.scale-1)<.05);
+    const layoutResized=keyboardOpen&&Math.abs(layoutHeight-height)<=3&&Math.abs(viewportTop)<=2;
     document.body.classList.toggle('hf-chat-keyboard',keyboardOpen);
+    document.body.classList.toggle('hf-chat-layout-resized',layoutResized);
     const root=document.documentElement.style;
-    toolbarCorrection=0;
-    if(keyboardOpen){
-      // Chromium's visualViewport may temporarily be shorter than the true
-      // keyboard boundary (e.g. because of keyboard accessory bars). Native
-      // keyboard geometry is authoritative when available.
-      toolbarCorrection=nativeTop!==null?getToolbarCorrection(nativeRect,layoutHeight,height,width,viewportTop):0;
-      const fitHeight=nativeTop!==null?Math.max(1,nativeTop+toolbarCorrection-viewportTop):height;
-      const targetHeight=Math.round(fitHeight)+'px',targetTop=Math.round(viewportTop)+'px';
+    if(keyboardOpen&&!layoutResized){
+      const targetHeight=Math.round(height)+'px',targetTop=Math.round(viewportTop)+'px';
       if(root.getPropertyValue('--hf-chat-vv-height')!==targetHeight)root.setProperty('--hf-chat-vv-height',targetHeight);
       if(root.getPropertyValue('--hf-chat-vv-top')!==targetTop)root.setProperty('--hf-chat-vv-top',targetTop);
     }else{
       root.removeProperty('--hf-chat-vv-height');
       root.removeProperty('--hf-chat-vv-top');
-      if(!focused&&active)restingHeight=height;
+      if(!keyboardOpen&&!focused&&active)restingHeight=height;
     }
   }
-  const debugEnabled=new URLSearchParams(location.search).get('hfKeyboardDebug')==='1';
-  let debugPanel=null;
-  let baselineSample=null;
-  function paintDebug(){
-    if(!debugEnabled)return;
-    const assistant=document.getElementById('assistant'), host=document.getElementById('chatHost');
-    if(!assistant?.classList.contains('on')){ if(debugPanel)debugPanel.hidden=true;return; }
-    if(!debugPanel){
-      debugPanel=document.createElement('pre');
-      debugPanel.id='hf-keyboard-debug';
-      debugPanel.style.cssText='position:fixed;inset:4px auto auto 4px;z-index:2147483647;margin:0;padding:7px;background:#fff;color:#111;max-width:96vw;white-space:pre-wrap;font:11px/1.2 monospace;pointer-events:none;box-shadow:0 2px 6px #0005';
-      document.body.appendChild(debugPanel);
-    }
-    debugPanel.hidden=false;
-    const n=x=>Math.round(x??0), rect=el=>el?.getBoundingClientRect(), footer=host?.querySelector('.chat-footer'), input=host?.querySelector('textarea'), nav=document.querySelector('.nav');
-    const k=vk?.boundingRect, a=rect(assistant), f=rect(footer), i=rect(input), h=rect(host);
-    const units=readViewportUnits();
-    const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
-    if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
-
-    debugPanel.textContent='HF keyboard11 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
-      '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
-      '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
-      '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
-      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+' correction '+n(toolbarCorrection)+' mode '+(contentResizeTestEnabled?'content-test':resizeTestEnabled?'resize-test':'native-default')+
-      '\nouter '+n(window.outerHeight)+' screen '+n(screen.height)+' avail '+n(screen.availHeight)+' dpr '+devicePixelRatio+' units L/S/D '+units.join('/')+
-      '\nclosed baseline '+(baselineSample?.join('/')||'-');
-  }
-  // Browser controls and IME geometry do not necessarily settle in the same
-  // frame. Match the diagnostic's layout read in normal mode, and reconcile
-  // after the keyboard animation, independently of any diagnostic URL.
+  // Reconcile after the keyboard animation; browsers dispatch viewport updates
+  // on different frames. Do not retain timers after leaving or dismissing chat.
   let fitQueued=false, settleTimers=[];
   function clearSettle(){
     for(const timer of settleTimers)clearTimeout(timer);
@@ -305,7 +240,6 @@
       host?.querySelector('textarea')?.getBoundingClientRect();
       if(assistant)getComputedStyle(assistant).paddingBottom;
     }
-    paintDebug();
   }
   function frameFit(){
     if(!fitQueued){fitQueued=true;requestAnimationFrame(renderFit);}
@@ -331,5 +265,4 @@
   const assistantScreen=document.getElementById('assistant');
   if(assistantScreen)new MutationObserver(queueFit).observe(assistantScreen,{attributes:true,attributeFilter:['class']});
   fitKeyboard();
-  paintDebug();
 })();
