@@ -14,7 +14,7 @@ function create(root,config={}){
  root.appendChild(osmHost);root.appendChild(yHost);
  const setStyle=(el,s)=>Object.assign(el.style,s);
  setStyle(osmHost,{position:'absolute',inset:'0'});setStyle(yHost,{position:'absolute',inset:'0',visibility:'hidden',pointerEvents:'none'});
- const attributionStyle=d.createElement('style');attributionStyle.textContent=`#guest-yandex-map .ymaps-2-1-79-copyright,#guest-yandex-map .ymaps-2-1-79-map-copyrights-promo{transform:translateY(calc(-1 * var(--hf-map-overlay-bottom,205px)))}#map[data-map-provider="yandex"] ~ .guest-locate-btn{bottom:calc(var(--hf-map-overlay-bottom,205px) + 38px)}`;d.head.appendChild(attributionStyle);
+ const attributionStyle=d.createElement('style');attributionStyle.textContent=`#map[data-map-provider="yandex"] ~ .nav:has([data-s="map"].on){bottom:40px}#map[data-map-provider="yandex"] ~ #cards{bottom:104px}#map[data-map-provider="yandex"] ~ .guest-locate-btn{bottom:calc(var(--hf-map-overlay-bottom,237px) + 4px)}`;d.head.appendChild(attributionStyle);
  const status=d.createElement('div');status.className='guest-map-status';status.textContent='Карта недоступна. Адреса и маршруты остаются в карточках домов.';setStyle(status,{position:'absolute',top:'40%',left:'14px',right:'14px',textAlign:'center',color:'#e7ece9',display:'none'});root.appendChild(status);
  let center=point(config.center)?copy(config.center):[54.4,22.4],zoom=Number.isFinite(config.zoom)?config.zoom:11;
  let osm=null,ymap=null,yApi=null,provider='none',generation=0,loadTimeout=null,pendingFit=null,manualCamera=false;
