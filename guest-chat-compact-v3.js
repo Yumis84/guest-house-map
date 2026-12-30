@@ -173,6 +173,9 @@
         previousKeyboardOverlay=vk.overlaysContent;
         vk.overlaysContent=true;
         ownsKeyboardOverlay=true;
+      }else if(enabled&&ownsKeyboardOverlay&&!vk.overlaysContent){
+        // A restored tab can lose browser overlay state without rerunning this script.
+        vk.overlaysContent=true;
       }else if(!enabled&&ownsKeyboardOverlay){
         vk.overlaysContent=previousKeyboardOverlay;
         ownsKeyboardOverlay=false;
@@ -235,8 +238,9 @@
       // keyboard geometry is authoritative when available.
       toolbarCorrection=nativeTop!==null?getToolbarCorrection(nativeRect,layoutHeight,height,width,viewportTop):0;
       const fitHeight=nativeTop!==null?Math.max(1,nativeTop+toolbarCorrection-viewportTop):height;
-      root.setProperty('--hf-chat-vv-height',Math.round(fitHeight)+'px');
-      root.setProperty('--hf-chat-vv-top',Math.round(viewportTop)+'px');
+      const targetHeight=Math.round(fitHeight)+'px',targetTop=Math.round(viewportTop)+'px';
+      if(root.getPropertyValue('--hf-chat-vv-height')!==targetHeight)root.setProperty('--hf-chat-vv-height',targetHeight);
+      if(root.getPropertyValue('--hf-chat-vv-top')!==targetTop)root.setProperty('--hf-chat-vv-top',targetTop);
     }else{
       root.removeProperty('--hf-chat-vv-height');
       root.removeProperty('--hf-chat-vv-top');
@@ -263,7 +267,7 @@
     const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
     if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
 
-    debugPanel.textContent='HF keyboard8 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+    debugPanel.textContent='HF keyboard9 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
       '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
       '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
       '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
@@ -271,13 +275,48 @@
       '\nouter '+n(window.outerHeight)+' screen '+n(screen.height)+' avail '+n(screen.availHeight)+' dpr '+devicePixelRatio+' units L/S/D '+units.join('/')+
       '\nclosed baseline '+(baselineSample?.join('/')||'-');
   }
+  // Browser controls and IME geometry do not necessarily settle in the same
+  // frame. Match the diagnostic's layout read in normal mode, and reconcile
+  // after the keyboard animation, independently of any diagnostic URL.
+  let fitQueued=false, settleTimers=[];
+  function clearSettle(){
+    for(const timer of settleTimers)clearTimeout(timer);
+    settleTimers=[];
+  }
+  function renderFit(){
+    fitQueued=false;
+    const assistant=document.getElementById('assistant'), host=document.getElementById('chatHost');
+    const active=!!assistant?.classList.contains('on'),wasOpen=keyboardOpen;
+    if(active)assistant.getBoundingClientRect();
+    fitKeyboard();
+    if(!active||(wasOpen&&!keyboardOpen))clearSettle();
+    if(keyboardOpen){
+      assistant?.getBoundingClientRect();
+      host?.getBoundingClientRect();
+      host?.querySelector('.chat-footer')?.getBoundingClientRect();
+      host?.querySelector('textarea')?.getBoundingClientRect();
+      if(assistant)getComputedStyle(assistant).paddingBottom;
+    }
+    paintDebug();
+  }
+  function frameFit(){
+    if(!fitQueued){fitQueued=true;requestAnimationFrame(renderFit);}
+  }
   function queueFit(){
-    requestAnimationFrame(()=>{fitKeyboard();paintDebug();});
+    frameFit();
+    clearSettle();
+    const assistant=document.getElementById('assistant'),host=document.getElementById('chatHost');
+    const focused=!!host?.contains(document.activeElement)&&!!document.activeElement?.matches('textarea,[contenteditable="true"]');
+    if(assistant?.classList.contains('on')&&(focused||keyboardOpen||vk?.boundingRect?.height>0)){
+      settleTimers=[60,180,360].map(delay=>setTimeout(frameFit,delay));
+    }
   }
   vk?.addEventListener('geometrychange',queueFit,{passive:true});
   vv?.addEventListener('resize',queueFit,{passive:true});
   vv?.addEventListener('scroll',queueFit,{passive:true});
   window.addEventListener('resize',queueFit,{passive:true});
+  window.addEventListener('pageshow',queueFit);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')queueFit();});
   document.addEventListener('focusin',queueFit);
   document.addEventListener('focusout',queueFit);
   document.addEventListener('click',queueFit);
