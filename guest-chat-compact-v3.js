@@ -165,17 +165,18 @@
   // navigation reserve, while the touch keyboard actually reduces that viewport.
   const vv=window.visualViewport;
   const vk=window.navigator?.virtualKeyboard;
+  const resizeTestEnabled=new URLSearchParams(location.search).get('hfKeyboardResize')==='1';
   let ownsKeyboardOverlay=false, previousKeyboardOverlay=false;
   function setKeyboardOverlay(enabled){
     if(!vk)return;
     try{
       if(enabled&&!ownsKeyboardOverlay){
         previousKeyboardOverlay=vk.overlaysContent;
-        vk.overlaysContent=true;
+        vk.overlaysContent=!resizeTestEnabled;
         ownsKeyboardOverlay=true;
-      }else if(enabled&&ownsKeyboardOverlay&&!vk.overlaysContent){
+      }else if(enabled&&ownsKeyboardOverlay&&vk.overlaysContent===resizeTestEnabled){
         // A restored tab can lose browser overlay state without rerunning this script.
-        vk.overlaysContent=true;
+        vk.overlaysContent=!resizeTestEnabled;
       }else if(!enabled&&ownsKeyboardOverlay){
         vk.overlaysContent=previousKeyboardOverlay;
         ownsKeyboardOverlay=false;
@@ -225,7 +226,7 @@
     if(Math.abs(width-restingWidth)>80){restingWidth=width;restingHeight=height;keyboardOpen=false;}
     if(!focused&&!keyboardOpen&&Math.abs(width-restingWidth)<=80)restingHeight=Math.max(restingHeight,height);
     const shrink=Math.max(layoutHeight-height,restingHeight-height);
-    const nativeRect=ownsKeyboardOverlay?vk?.boundingRect:null;
+    const nativeRect=ownsKeyboardOverlay&&!resizeTestEnabled?vk?.boundingRect:null;
     const nativeTop=nativeRect?.height>0&&Number.isFinite(nativeRect.y)&&nativeRect.y>0?nativeRect.y:null;
     const viewportTop=vv?.offsetTop||0;
     keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&(nativeTop!==null||shrink>100)&&(!vv||Math.abs(vv.scale-1)<.05);
@@ -267,11 +268,11 @@
     const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
     if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
 
-    debugPanel.textContent='HF keyboard9 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+    debugPanel.textContent='HF keyboard10 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
       '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
       '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
       '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
-      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+' correction '+n(toolbarCorrection)+
+      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+' correction '+n(toolbarCorrection)+' mode '+(resizeTestEnabled?'resize-test':'native-default')+
       '\nouter '+n(window.outerHeight)+' screen '+n(screen.height)+' avail '+n(screen.availHeight)+' dpr '+devicePixelRatio+' units L/S/D '+units.join('/')+
       '\nclosed baseline '+(baselineSample?.join('/')||'-');
   }
