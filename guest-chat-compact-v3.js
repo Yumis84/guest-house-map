@@ -214,8 +214,29 @@
       if(!focused&&active)restingHeight=height;
     }
   }
+  const debugEnabled=new URLSearchParams(location.search).get('hfKeyboardDebug')==='1';
+  let debugPanel=null;
+  function paintDebug(){
+    if(!debugEnabled)return;
+    const assistant=document.getElementById('assistant'), host=document.getElementById('chatHost');
+    if(!assistant?.classList.contains('on')){ if(debugPanel)debugPanel.hidden=true;return; }
+    if(!debugPanel){
+      debugPanel=document.createElement('pre');
+      debugPanel.id='hf-keyboard-debug';
+      debugPanel.style.cssText='position:fixed;inset:4px auto auto 4px;z-index:2147483647;margin:0;padding:7px;background:#fff;color:#111;max-width:96vw;white-space:pre-wrap;font:11px/1.2 monospace;pointer-events:none;box-shadow:0 2px 6px #0005';
+      document.body.appendChild(debugPanel);
+    }
+    debugPanel.hidden=false;
+    const n=x=>Math.round(x??0), rect=el=>el?.getBoundingClientRect(), footer=host?.querySelector('.chat-footer'), input=host?.querySelector('textarea'), nav=document.querySelector('.nav');
+    const k=vk?.boundingRect, a=rect(assistant), f=rect(footer), i=rect(input), h=rect(host);
+    debugPanel.textContent='HF keyboard3 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+      '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
+      '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
+      '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
+      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom;
+  }
   function queueFit(){
-    requestAnimationFrame(fitKeyboard);
+    requestAnimationFrame(()=>{fitKeyboard();paintDebug();});
   }
   vk?.addEventListener('geometrychange',queueFit,{passive:true});
   vv?.addEventListener('resize',queueFit,{passive:true});
@@ -224,5 +245,8 @@
   document.addEventListener('focusin',queueFit);
   document.addEventListener('focusout',queueFit);
   document.addEventListener('click',queueFit);
+  const assistantScreen=document.getElementById('assistant');
+  if(assistantScreen)new MutationObserver(queueFit).observe(assistantScreen,{attributes:true,attributeFilter:['class']});
   fitKeyboard();
+  paintDebug();
 })();
