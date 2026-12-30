@@ -164,6 +164,21 @@
   // Keep the fullscreen composer against the visual viewport, not under the
   // navigation reserve, while the touch keyboard actually reduces that viewport.
   const vv=window.visualViewport;
+  const vk=window.navigator?.virtualKeyboard;
+  let ownsKeyboardOverlay=false, previousKeyboardOverlay=false;
+  function setKeyboardOverlay(enabled){
+    if(!vk)return;
+    try{
+      if(enabled&&!ownsKeyboardOverlay){
+        previousKeyboardOverlay=vk.overlaysContent;
+        vk.overlaysContent=true;
+        ownsKeyboardOverlay=true;
+      }else if(!enabled&&ownsKeyboardOverlay){
+        vk.overlaysContent=previousKeyboardOverlay;
+        ownsKeyboardOverlay=false;
+      }
+    }catch(_){}
+  }
   let restingHeight=vv?.height||window.innerHeight;
   let restingWidth=vv?.width||window.innerWidth;
   let keyboardOpen=false;
@@ -171,6 +186,8 @@
     const mobile=window.matchMedia('(pointer:coarse)').matches;
     const assistant=document.getElementById('assistant');
     const host=document.getElementById('chatHost');
+    const active=!!assistant?.classList.contains('on');
+    setKeyboardOverlay(mobile&&active);
     const focused=!!host?.contains(document.activeElement)&&!!document.activeElement?.matches('textarea,[contenteditable="true"]');
     const height=vv?.height||window.innerHeight;
     const width=vv?.width||window.innerWidth;
@@ -178,13 +195,19 @@
     if(Math.abs(width-restingWidth)>80){restingWidth=width;restingHeight=height;keyboardOpen=false;}
     if(!focused&&!keyboardOpen&&Math.abs(width-restingWidth)<=80)restingHeight=Math.max(restingHeight,height);
     const shrink=Math.max(layoutHeight-height,restingHeight-height);
-    const active=!!assistant?.classList.contains('on');
-    keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&shrink>100&&(!vv||Math.abs(vv.scale-1)<.05);
+    const nativeRect=ownsKeyboardOverlay?vk?.boundingRect:null;
+    const nativeTop=nativeRect?.height>0&&Number.isFinite(nativeRect.y)&&nativeRect.y>0?nativeRect.y:null;
+    const viewportTop=vv?.offsetTop||0;
+    keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&(nativeTop!==null||shrink>100)&&(!vv||Math.abs(vv.scale-1)<.05);
     document.body.classList.toggle('hf-chat-keyboard',keyboardOpen);
     const root=document.documentElement.style;
     if(keyboardOpen){
-      root.setProperty('--hf-chat-vv-height',Math.round(height)+'px');
-      root.setProperty('--hf-chat-vv-top',Math.round(vv?.offsetTop||0)+'px');
+      // Chromium's visualViewport may temporarily be shorter than the true
+      // keyboard boundary (e.g. because of keyboard accessory bars). Native
+      // keyboard geometry is authoritative when available.
+      const fitHeight=nativeTop!==null?Math.max(1,nativeTop-viewportTop):height;
+      root.setProperty('--hf-chat-vv-height',Math.round(fitHeight)+'px');
+      root.setProperty('--hf-chat-vv-top',Math.round(viewportTop)+'px');
     }else{
       root.removeProperty('--hf-chat-vv-height');
       root.removeProperty('--hf-chat-vv-top');
@@ -194,6 +217,7 @@
   function queueFit(){
     requestAnimationFrame(fitKeyboard);
   }
+  vk?.addEventListener('geometrychange',queueFit,{passive:true});
   vv?.addEventListener('resize',queueFit,{passive:true});
   vv?.addEventListener('scroll',queueFit,{passive:true});
   window.addEventListener('resize',queueFit,{passive:true});
