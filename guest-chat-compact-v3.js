@@ -20,8 +20,8 @@
       padding:0!important;
     }
     body.hf-chat-keyboard .nav{display:none!important;}
-    /* Standard resizes-content: the browser lays out the bottom exactly above the keyboard. */
-    body.hf-chat-layout-resized.hf-chat-keyboard #assistant.on{
+    /* Standard layout-resizing browser: no keyboard inset or measured height. */
+    body.hf-chat-content-test.hf-chat-keyboard #assistant.on{
       top:0!important;bottom:0!important;height:auto!important;padding:0!important;
     }
     #assistant > .head,
@@ -165,12 +165,13 @@
     }
   `;
   document.head.appendChild(style);
-  // Prefer browser-managed layout resizing. The static viewport meta asks
-  // supporting browsers to resize the layout viewport for a virtual keyboard.
-  // Non-supporting browsers (e.g. visual-only resizing) use the measured visual
-  // viewport as a fallback; no browser-specific toolbar offsets are estimated.
+  // Keep the fullscreen composer against the visual viewport, not under the
+  // navigation reserve, while the touch keyboard actually reduces that viewport.
   const vv=window.visualViewport;
   const vk=window.navigator?.virtualKeyboard;
+  // Supporting browsers use the verified fixed-bottom layout from the start.
+  // Browsers without VirtualKeyboard support retain the visualViewport fallback.
+  if(vk)document.body.classList.add('hf-chat-content-test');
   let ownsKeyboardOverlay=false, previousKeyboardOverlay=false;
   function setKeyboardOverlay(enabled){
     if(!vk)return;
@@ -180,6 +181,7 @@
         vk.overlaysContent=false;
         ownsKeyboardOverlay=true;
       }else if(enabled&&ownsKeyboardOverlay&&vk.overlaysContent){
+        // A restored tab can lose browser overlay state without rerunning this script.
         vk.overlaysContent=false;
       }else if(!enabled&&ownsKeyboardOverlay){
         vk.overlaysContent=previousKeyboardOverlay;
@@ -205,22 +207,21 @@
     const shrink=Math.max(layoutHeight-height,restingHeight-height);
     const viewportTop=vv?.offsetTop||0;
     keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&shrink>100&&(!vv||Math.abs(vv.scale-1)<.05);
-    const layoutResized=keyboardOpen&&Math.abs(layoutHeight-height)<=3&&Math.abs(viewportTop)<=2;
     document.body.classList.toggle('hf-chat-keyboard',keyboardOpen);
-    document.body.classList.toggle('hf-chat-layout-resized',layoutResized);
     const root=document.documentElement.style;
-    if(keyboardOpen&&!layoutResized){
-      const targetHeight=Math.round(height)+'px',targetTop=Math.round(viewportTop)+'px';
+    if(keyboardOpen){
+      const fitHeight=height;
+      const targetHeight=Math.round(fitHeight)+'px',targetTop=Math.round(viewportTop)+'px';
       if(root.getPropertyValue('--hf-chat-vv-height')!==targetHeight)root.setProperty('--hf-chat-vv-height',targetHeight);
       if(root.getPropertyValue('--hf-chat-vv-top')!==targetTop)root.setProperty('--hf-chat-vv-top',targetTop);
     }else{
       root.removeProperty('--hf-chat-vv-height');
       root.removeProperty('--hf-chat-vv-top');
-      if(!keyboardOpen&&!focused&&active)restingHeight=height;
+      if(!focused&&active)restingHeight=height;
     }
   }
-  // Reconcile after the keyboard animation; browsers dispatch viewport updates
-  // on different frames. Do not retain timers after leaving or dismissing chat.
+  // Reconcile after keyboard animation; avoid duplicate writes and retain no
+  // timers after dismissal or leaving the chat.
   let fitQueued=false, settleTimers=[];
   function clearSettle(){
     for(const timer of settleTimers)clearTimeout(timer);
