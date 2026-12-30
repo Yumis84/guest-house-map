@@ -186,16 +186,20 @@
     };
   }
 
-  window.addEventListener('load', ()=>{
+  function setup(){
     setupBooking();
-
     const start = document.getElementById('startChat');
     if (start) {
       start.textContent = 'Открыть помощника';
       start.onclick = ()=>initChat().catch(()=>{});
     }
-
+    const assistant=document.getElementById('assistant');
+    const syncChat=()=>{if(assistant?.classList.contains('on'))initChat().catch(()=>{});};
+    if(assistant)new MutationObserver(syncChat).observe(assistant,{attributes:true,attributeFilter:['class']});
     const aiNav = document.querySelector('.nav [data-s="assistant"]');
-    if (aiNav) aiNav.addEventListener('click', ()=>setTimeout(()=>initChat().catch(()=>{}), 0));
-  });
+    if (aiNav) aiNav.addEventListener('click', ()=>setTimeout(syncChat, 0));
+    syncChat();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});
+  else setup();
 })();
