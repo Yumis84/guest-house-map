@@ -12,6 +12,14 @@
       background:#0b100f!important;
     }
 
+    /* The bottom nav is for normal browsing, not the Android IME viewport. */
+    body.hf-chat-keyboard #assistant.on{
+      top:var(--hf-chat-vv-top)!important;
+      bottom:auto!important;
+      height:var(--hf-chat-vv-height)!important;
+      padding:0!important;
+    }
+    body.hf-chat-keyboard .nav{display:none!important;}
     #assistant > .head,
     #assistant > .assistant-card{
       display:none!important;
@@ -153,4 +161,44 @@
     }
   `;
   document.head.appendChild(style);
+  // Keep the fullscreen composer against the visual viewport, not under the
+  // navigation reserve, while the touch keyboard actually reduces that viewport.
+  const vv=window.visualViewport;
+  let restingHeight=vv?.height||window.innerHeight;
+  let restingWidth=vv?.width||window.innerWidth;
+  let keyboardOpen=false;
+  function fitKeyboard(){
+    const mobile=window.matchMedia('(pointer:coarse)').matches;
+    const assistant=document.getElementById('assistant');
+    const host=document.getElementById('chatHost');
+    const focused=!!host?.contains(document.activeElement)&&!!document.activeElement?.matches('textarea,[contenteditable="true"]');
+    const height=vv?.height||window.innerHeight;
+    const width=vv?.width||window.innerWidth;
+    const layoutHeight=document.documentElement.clientHeight||window.innerHeight;
+    if(Math.abs(width-restingWidth)>80){restingWidth=width;restingHeight=height;keyboardOpen=false;}
+    if(!focused&&!keyboardOpen&&Math.abs(width-restingWidth)<=80)restingHeight=Math.max(restingHeight,height);
+    const shrink=Math.max(layoutHeight-height,restingHeight-height);
+    const active=!!assistant?.classList.contains('on');
+    keyboardOpen=mobile&&active&&(focused||keyboardOpen)&&shrink>100&&(!vv||Math.abs(vv.scale-1)<.05);
+    document.body.classList.toggle('hf-chat-keyboard',keyboardOpen);
+    const root=document.documentElement.style;
+    if(keyboardOpen){
+      root.setProperty('--hf-chat-vv-height',Math.round(height)+'px');
+      root.setProperty('--hf-chat-vv-top',Math.round(vv?.offsetTop||0)+'px');
+    }else{
+      root.removeProperty('--hf-chat-vv-height');
+      root.removeProperty('--hf-chat-vv-top');
+      if(!focused&&active)restingHeight=height;
+    }
+  }
+  function queueFit(){
+    requestAnimationFrame(fitKeyboard);
+  }
+  vv?.addEventListener('resize',queueFit,{passive:true});
+  vv?.addEventListener('scroll',queueFit,{passive:true});
+  window.addEventListener('resize',queueFit,{passive:true});
+  document.addEventListener('focusin',queueFit);
+  document.addEventListener('focusout',queueFit);
+  document.addEventListener('click',queueFit);
+  fitKeyboard();
 })();
