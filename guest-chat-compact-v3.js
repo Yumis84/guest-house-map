@@ -20,6 +20,10 @@
       padding:0!important;
     }
     body.hf-chat-keyboard .nav{display:none!important;}
+    /* Opt-in standard layout-resizing test: no keyboard inset or measured height. */
+    body.hf-chat-content-test.hf-chat-keyboard #assistant.on{
+      top:0!important;bottom:0!important;height:auto!important;padding:0!important;
+    }
     #assistant > .head,
     #assistant > .assistant-card{
       display:none!important;
@@ -165,7 +169,10 @@
   // navigation reserve, while the touch keyboard actually reduces that viewport.
   const vv=window.visualViewport;
   const vk=window.navigator?.virtualKeyboard;
-  const resizeTestEnabled=new URLSearchParams(location.search).get('hfKeyboardResize')==='1';
+  const keyboardTestParams=new URLSearchParams(location.search);
+  const contentResizeTestEnabled=keyboardTestParams.get('hfKeyboardContent')==='1';
+  const resizeTestEnabled=contentResizeTestEnabled||keyboardTestParams.get('hfKeyboardResize')==='1';
+  if(contentResizeTestEnabled)document.body.classList.add('hf-chat-content-test');
   let ownsKeyboardOverlay=false, previousKeyboardOverlay=false;
   function setKeyboardOverlay(enabled){
     if(!vk)return;
@@ -268,11 +275,11 @@
     const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
     if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
 
-    debugPanel.textContent='HF keyboard10 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+    debugPanel.textContent='HF keyboard11 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
       '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
       '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
       '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
-      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+' correction '+n(toolbarCorrection)+' mode '+(resizeTestEnabled?'resize-test':'native-default')+
+      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+' correction '+n(toolbarCorrection)+' mode '+(contentResizeTestEnabled?'content-test':resizeTestEnabled?'resize-test':'native-default')+
       '\nouter '+n(window.outerHeight)+' screen '+n(screen.height)+' avail '+n(screen.availHeight)+' dpr '+devicePixelRatio+' units L/S/D '+units.join('/')+
       '\nclosed baseline '+(baselineSample?.join('/')||'-');
   }
