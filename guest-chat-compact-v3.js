@@ -182,7 +182,6 @@
   let restingHeight=vv?.height||window.innerHeight;
   let restingWidth=vv?.width||window.innerWidth;
   let keyboardOpen=false;
-  const toolbarFixEnabled=new URLSearchParams(location.search).get('hfKeyboardFix')==='1';
   let toolbarCorrection=0, viewportUnitsProbe=null;
   function readViewportUnits(){
     if(!viewportUnitsProbe){
@@ -199,7 +198,7 @@
   // measured browser-control delta, not a fixed inset, and keep native/fallback
   // geometry unchanged in one-toolbar or standalone/browser-WebView contexts.
   function getToolbarCorrection(nativeRect,layoutHeight,height,width,viewportTop){
-    if(!toolbarFixEnabled||!ownsKeyboardOverlay||!vk?.overlaysContent||!nativeRect?.height||Math.abs(viewportTop)>2)return 0;
+    if(!ownsKeyboardOverlay||!vk?.overlaysContent||!nativeRect?.height||Math.abs(viewportTop)>2)return 0;
     const ua=window.navigator?.userAgent||'';
     if(!/Android/i.test(ua)||!/Chrome\//i.test(ua)||/(?:; wv\)|Version\/4\.0|EdgA|OPR\/|SamsungBrowser|Firefox|YaBrowser|DuckDuckGo)/i.test(ua)||!window.matchMedia('(display-mode: browser)').matches)return 0;
     if(!window.CSS?.supports('height','100lvh')||!window.CSS?.supports('height','100svh')||!window.CSS?.supports('height','100dvh'))return 0;
@@ -264,7 +263,7 @@
     const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
     if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
 
-    debugPanel.textContent='HF keyboard7 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+    debugPanel.textContent='HF keyboard8 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
       '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
       '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
       '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
