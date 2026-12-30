@@ -39,6 +39,15 @@ if(viewport)viewport.content+=',interactive-widget=resizes-content';
 #sheet .gh-room-card button{display:block;width:100%;padding:11px;border:1px solid #f2a93b70;border-radius:11px;background:#f2a93b1c;color:#ffd17f;font-weight:600;text-align:center}
 #sheet .gh-room-note{font-size:12px;line-height:1.5;color:#a9b9af;margin:0}
 </style>
+<style id="host-booking-modal-fit">
+/* Keep intrinsically wide native date/number controls inside this booking form. */
+#bookModal .box{min-width:0;max-width:100%}
+#bookModal #bookForm{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;width:100%;max-width:100%}
+#bookModal #bookForm .field{min-width:0;max-width:100%}
+#bookModal #bookForm .field input,#bookModal #bookForm .field textarea{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+#bookModal #bookForm input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:left}
+#bookModal #bookForm .submit{min-width:0;max-width:100%}
+</style>
 </head>
 <body>
 <main id="app">
