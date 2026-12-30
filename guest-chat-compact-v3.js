@@ -216,6 +216,16 @@
   }
   const debugEnabled=new URLSearchParams(location.search).get('hfKeyboardDebug')==='1';
   let debugPanel=null;
+  let baselineSample=null, debugUnits=null;
+  function readViewportUnits(){
+    if(!debugUnits){
+      debugUnits=document.createElement('div');
+      debugUnits.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;overflow:hidden';
+      for(const unit of ['lvh','svh','dvh']){const el=document.createElement('div');el.style.cssText='position:absolute;width:0;height:100'+unit;debugUnits.appendChild(el)}
+      document.body.appendChild(debugUnits);
+    }
+    return Array.from(debugUnits.children,el=>Math.round(el.getBoundingClientRect().height));
+  }
   function paintDebug(){
     if(!debugEnabled)return;
     const assistant=document.getElementById('assistant'), host=document.getElementById('chatHost');
@@ -229,11 +239,17 @@
     debugPanel.hidden=false;
     const n=x=>Math.round(x??0), rect=el=>el?.getBoundingClientRect(), footer=host?.querySelector('.chat-footer'), input=host?.querySelector('textarea'), nav=document.querySelector('.nav');
     const k=vk?.boundingRect, a=rect(assistant), f=rect(footer), i=rect(input), h=rect(host);
-    debugPanel.textContent='HF keyboard5 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
+    const units=readViewportUnits();
+    const sample=[n(document.documentElement.clientHeight),n(innerHeight),n(vv?.height),n(window.outerHeight),...units];
+    if(!keyboardOpen&&!k?.height&&document.activeElement?.tagName!=='TEXTAREA')baselineSample=sample;
+
+    debugPanel.textContent='HF keyboard6 | coarse '+Number(matchMedia('(pointer:coarse)').matches)+' open '+Number(keyboardOpen)+' focused '+(document.activeElement?.tagName||'-')+
       '\nlayout '+n(document.documentElement.clientHeight)+' inner '+n(innerHeight)+' vv '+n(vv?.height)+' top '+n(vv?.offsetTop)+' scale '+(vv?.scale??'-')+
       '\nVK '+(vk?'yes':'no')+' overlay '+Number(!!vk?.overlaysContent)+' y '+n(k?.y)+' h '+n(k?.height)+
       '\nassistant bottom '+n(a?.bottom)+' host '+n(h?.bottom)+' footer '+n(f?.bottom)+' input '+n(i?.bottom)+
-      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay);
+      '\nnav '+(nav?getComputedStyle(nav).display:'-')+' pad '+getComputedStyle(assistant).paddingBottom+' focus '+Number(document.hasFocus())+' page '+document.visibilityState+' owned '+Number(ownsKeyboardOverlay)+
+      '\nouter '+n(window.outerHeight)+' screen '+n(screen.height)+' avail '+n(screen.availHeight)+' dpr '+devicePixelRatio+' units L/S/D '+units.join('/')+
+      '\nclosed baseline '+(baselineSample?.join('/')||'-');
   }
   function queueFit(){
     requestAnimationFrame(()=>{fitKeyboard();paintDebug();});
