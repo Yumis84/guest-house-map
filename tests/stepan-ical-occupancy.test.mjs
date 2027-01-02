@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {projectBusyNights} from '../supabase/functions/stepan-ical-occupancy/parser.mjs';
+const now=new Date('2031-12-29T12:00:00Z');
+const mk=(events='', tz='Europe/Moscow')=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-TIMEZONE:${tz}\r\n${events}END:VCALENDAR\r\n`;
+const event=(start,end,extra='')=>`BEGIN:VEVENT\r\nUID:private\r\nDESCRIPTION:guest private\r\nDTSTART:${start}\r\nDTEND:${end}\r\nSTATUS:CONFIRMED\r\nTRANSP:OPAQUE\r\n${extra}END:VEVENT\r\n`;
+test('five nights, exclusive checkout, no private fields',()=>{let p=projectBusyNights(mk(event('20311230T140000','20320104T120000')),now);assert.deepEqual(p.busyNights,['2031-12-30','2031-12-31','2032-01-01','2032-01-02','2032-01-03']);assert.deepEqual(Object.keys(p).sort(),['busyNights','checkedAt','from','houseId','status','through'].sort());assert.equal(p.houseId,'house_001');assert.ok(!JSON.stringify(p).includes('private'));});
+test('deduplicate, ignore cancelled and transparent, ignore past',()=>{let active=event('20311230T140000','20320101T120000');let past=event('20311101T140000','20311102T120000');let canceled=event('20320105T140000','20320106T120000').replace('CONFIRMED','CANCELLED');let transparent=event('20320105T140000','20320106T120000').replace('OPAQUE','TRANSPARENT');assert.deepEqual(projectBusyNights(mk(active+active+past+canceled+transparent),now).busyNights,['2031-12-30','2031-12-31']);});
+test('empty valid feed not confirmed availability',()=>assert.deepEqual(projectBusyNights(mk(),now).busyNights,[]));
+test('reject HTML, missing date, malformed date and recurrence',()=>{for(const t of ['<html>bad</html>',mk(event('20311232T140000','20320104T120000')),mk('BEGIN:VEVENT\nEND:VEVENT\n'),mk(event('20311230T140000','20320104T120000','RRULE:FREQ=DAILY\r\n'))])assert.throws(()=>projectBusyNights(t,now));});
+test('DATE value and UTC conversion',()=>{assert.deepEqual(projectBusyNights(mk(event('20311230','20320101').replaceAll('DTSTART:', 'DTSTART;VALUE=DATE:').replaceAll('DTEND:', 'DTEND;VALUE=DATE:')),now).busyNights,['2031-12-30','2031-12-31']);assert.deepEqual(projectBusyNights(mk(event('20311229T230000Z','20311231T100000Z')),now).busyNights,['2031-12-30']);});
+test('unknown timezone is fail closed',()=>assert.throws(()=>projectBusyNights(mk(event('20311230T140000','20320104T120000'),'Unknown/Timezone'),now)));
